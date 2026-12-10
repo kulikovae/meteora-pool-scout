@@ -20,6 +20,20 @@ def pct(value: float | None, digits: int = 1) -> str:
     return "-" if value is None else f"{value:.{digits}f}%"
 
 
+def signed_pct(value: float | None) -> str:
+    return "-" if value is None else f"{value:+.0f}%"
+
+
+def hours(value: float | None) -> str:
+    if value is None:
+        return "-"
+    if value < 1:
+        return f"{value * 60:.0f}m"
+    if value < 48:
+        return f"{value:.0f}h"
+    return f"{value / 24:.0f}d"
+
+
 def short_addr(address: str, keep: int = 4) -> str:
     return address if len(address) <= 2 * keep + 2 else f"{address[:keep]}..{address[-keep:]}"
 

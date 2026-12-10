@@ -23,11 +23,26 @@ class ScanConfig:
     pages: int = 2
     page_size: int = 200
     top: int = 20
+    market_data: bool = True  # enrich with Dexscreener (market cap, 1h price change, age)
+    min_mcap: float = 0  # USD, 0 = off
+    min_age_hours: float = 0  # 0 = off
+
+
+@dataclass
+class ScoreConfig:
+    # weights of the score components (see scoring.py); they are normalised
+    w_fee_pace: float = 0.40
+    w_fee_24h: float = 0.25
+    w_momentum: float = 0.20
+    w_turnover: float = 0.15
+    dump_h1_pct: float = -25.0  # 1h price change at or below this counts as a dump
+    dump_penalty: float = 0.8  # score multiplier for dumping tokens
 
 
 @dataclass
 class Config:
     scan: ScanConfig = field(default_factory=ScanConfig)
+    score: ScoreConfig = field(default_factory=ScoreConfig)
 
 
 def _section(cls: type, data: Any, name: str) -> Any:

@@ -12,6 +12,16 @@ def load_fixture(name: str) -> Any:
     return json.loads((FIXTURES / name).read_text())
 
 
+def dexscreener_handler(url: str, params: dict) -> list:
+    """Serve fixture pairs that mention any token address in /tokens/v1/<chain>/<a,b,c>."""
+    wanted = set(url.rsplit("/", 1)[-1].split(","))
+    return [
+        pair
+        for pair in load_fixture("dexscreener_pairs.json")
+        if {pair["baseToken"]["address"], pair["quoteToken"]["address"]} & wanted
+    ]
+
+
 class FakeHttp:
     """Callable stand-in for http.get_json that records calls and routes by URL."""
 

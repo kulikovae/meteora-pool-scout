@@ -8,3 +8,15 @@ bin_steps = []           # e.g. [80, 100, 125]; empty = any
 pages = 2                # pages of 200 pools from the Meteora API
 page_size = 200
 top = 20
+market_data = true       # Dexscreener: market cap, 1h price change, token age
+min_mcap = 0             # USD, 0 = off
+min_age_hours = 0        # 0 = off
+
+[score]
+# Component weights (normalised, so they don't have to sum to 1)
+w_fee_pace = 0.40        # last hour's fees/TVL x 24
+w_fee_24h = 0.25         # fees/TVL over 24h
+w_momentum = 0.20        # last hour's volume vs the 24h average
+w_turnover = 0.15        # 24h volume / TVL
+dump_h1_pct = -25        # 1h price change at or below this is flagged as a dump
+dump_penalty = 0.8       # score multiplier for dumping tokens

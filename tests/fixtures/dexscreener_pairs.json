@@ -1,0 +1,73 @@
+[
+  {
+    "chainId": "solana",
+    "dexId": "meteora",
+    "url": "https://dexscreener.com/solana/poolbonkx",
+    "pairAddress": "PoolBonkx11111111111111111111111111111111111",
+    "labels": ["DLMM"],
+    "baseToken": {"address": "MintBonkx11111111111111111111111111111111111", "name": "Bonk X", "symbol": "BONKX"},
+    "quoteToken": {"address": "So11111111111111111111111111111111111111112", "name": "Wrapped SOL", "symbol": "SOL"},
+    "priceNative": "0.000015",
+    "priceUsd": "0.0021",
+    "txns": {"m5": {"buys": 30, "sells": 25}, "h1": {"buys": 400, "sells": 350}, "h6": {"buys": 2100, "sells": 1900}, "h24": {"buys": 8000, "sells": 7600}},
+    "volume": {"m5": 15000, "h1": 180000, "h6": 900000, "h24": 2400000},
+    "priceChange": {"m5": 0.4, "h1": 4.2, "h6": -3.1, "h24": -12.5},
+    "liquidity": {"usd": 120000, "base": 28000000, "quote": 437.5},
+    "fdv": 2100000,
+    "marketCap": 2100000,
+    "pairCreatedAt": 1765000000000
+  },
+  {
+    "chainId": "solana",
+    "dexId": "raydium",
+    "pairAddress": "RaydiumBonkx111111111111111111111111111111",
+    "baseToken": {"address": "MintBonkx11111111111111111111111111111111111", "name": "Bonk X", "symbol": "BONKX"},
+    "quoteToken": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL"},
+    "priceUsd": "0.00215",
+    "txns": {"h1": {"buys": 120, "sells": 100}},
+    "volume": {"h1": 50000, "h24": 900000},
+    "priceChange": {"h1": 3.9, "h24": -11.8},
+    "liquidity": {"usd": 300000},
+    "fdv": 2150000,
+    "marketCap": 2150000,
+    "pairCreatedAt": 1764900000000
+  },
+  {
+    "chainId": "solana",
+    "dexId": "orca",
+    "pairAddress": "OrcaReversed1111111111111111111111111111111",
+    "baseToken": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL"},
+    "quoteToken": {"address": "MintBonkx11111111111111111111111111111111111", "symbol": "BONKX"},
+    "priceUsd": "140",
+    "volume": {"h1": 999999999, "h24": 999999999},
+    "liquidity": {"usd": 999999999}
+  },
+  {
+    "chainId": "solana",
+    "dexId": "meteora",
+    "pairAddress": "PoolNewcoin111111111111111111111111111111111",
+    "baseToken": {"address": "MintNewcoin111111111111111111111111111111111", "symbol": "NEWCOIN"},
+    "quoteToken": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL"},
+    "priceUsd": "0.00041",
+    "txns": {"h1": {"buys": 900, "sells": 1300}},
+    "volume": {"h1": 60000, "h24": 400000},
+    "priceChange": {"h1": -35.0, "h24": 180.0},
+    "liquidity": {"usd": 15000},
+    "fdv": 410000,
+    "marketCap": 410000,
+    "pairCreatedAt": 1765400000000
+  },
+  {
+    "chainId": "solana",
+    "dexId": "meteora",
+    "pairAddress": "PoolWif111111111111111111111111111111111111",
+    "baseToken": {"address": "MintWif111111111111111111111111111111111111", "symbol": "WIF"},
+    "quoteToken": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL"},
+    "priceUsd": "1.9",
+    "volume": {"h1": 100000, "h24": 3000000},
+    "priceChange": {"h1": 0.5, "h24": 2.0},
+    "liquidity": {"usd": 900000},
+    "fdv": 1900000000,
+    "pairCreatedAt": 1730000000000
+  }
+]

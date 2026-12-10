@@ -4,20 +4,23 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import tomllib
 from dataclasses import asdict
-from typing import Sequence
+from typing import Any, Sequence
 
 from . import __version__
 from .config import Config, ConfigError, load_config
-from .fmt import pct, short_addr, table, usd
+from .fmt import hours, pct, signed_pct, table, usd
 from .http import HttpError
-from .meteora import Pool, pool_url
-from .pipeline import find_pools
+from .meteora import pool_url
+from .pipeline import scan
+from .scoring import ScoredPool, momentum
 
 SORT_KEYS = {
-    "fee24": lambda p: p.fee_yield("24h"),
-    "pace": lambda p: p.fee_pace(),
+    "score": lambda s: s.score,
+    "fee24": lambda s: s.pool.fee_yield("24h"),
+    "pace": lambda s: s.pool.fee_pace(),
 }
 
 
@@ -28,12 +31,21 @@ def _add_scan_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--bin-step", type=int, action="append", help="only these bin steps (repeatable)"
     )
+    parser.add_argument("--min-mcap", type=float, help="minimum token market cap in USD")
+    parser.add_argument("--min-age", dest="min_age_hours", type=float, help="minimum token age in hours")
+    parser.add_argument(
+        "--no-market-data",
+        dest="market_data",
+        action="store_false",
+        default=None,
+        help="skip Dexscreener enrichment (faster, fewer flags)",
+    )
     parser.add_argument("--pages", type=int, help="API pages to fetch")
     parser.add_argument("--top", type=int, help="how many pools to show")
 
 
 def _apply_scan_overrides(cfg: Config, args: argparse.Namespace) -> None:
-    for name in ("quote", "min_tvl", "min_volume_24h", "pages", "top"):
+    for name in ("quote", "min_tvl", "min_volume_24h", "min_mcap", "min_age_hours", "market_data", "pages", "top"):
         value = getattr(args, name, None)
         if value is not None:
             setattr(cfg.scan, name, value)
@@ -41,39 +53,57 @@ def _apply_scan_overrides(cfg: Config, args: argparse.Namespace) -> None:
         cfg.scan.bin_steps = args.bin_step
 
 
-def render_pools(pools: Sequence[Pool]) -> str:
-    headers = ["#", "Pair", "Step", "Fee", "TVL", "Vol 24h", "Fees 24h", "Fee/TVL 24h", "Pace/day", "Pool"]
+def render_pools(scored: Sequence[ScoredPool], now: float) -> str:
+    headers = ["#", "Pair", "Score", "Step", "Fee", "TVL", "Vol 24h", "Fee/TVL 24h", "Pace/day", "Mom", "MCap", "1h", "Age", "Flags"]
     rows = [
         [
             i,
-            p.name,
-            p.bin_step,
-            pct(p.base_fee_pct, 2),
-            usd(p.tvl),
-            usd(p.volume.get("24h")),
-            usd(p.fees.get("24h")),
-            pct(p.fee_yield("24h")),
-            pct(p.fee_pace()),
-            short_addr(p.address),
+            s.pool.name,
+            f"{s.score:.0f}",
+            s.pool.bin_step,
+            pct(s.pool.base_fee_pct, 2),
+            usd(s.pool.tvl),
+            usd(s.pool.volume.get("24h")),
+            pct(s.pool.fee_yield("24h")),
+            pct(s.pool.fee_pace()),
+            f"{momentum(s.pool):.1f}x",
+            usd(s.market_cap) if s.market_cap else "-",
+            signed_pct(s.price_change_h1),
+            hours(s.age_hours(now)),
+            ", ".join(s.flags),
         ]
-        for i, p in enumerate(pools, 1)
+        for i, s in enumerate(scored, 1)
     ]
-    links = "\n".join(f"#{i} {pool_url(p.address)}" for i, p in enumerate(pools, 1))
-    return f"{table(headers, rows, align='rlrrrrrrrl')}\n\n{links}"
+    links = "\n".join(f"#{i} {pool_url(s.pool.address)}" for i, s in enumerate(scored, 1))
+    return f"{table(headers, rows, align='rlrrrrrrrrrrrl')}\n\n{links}"
+
+
+def scored_to_dict(s: ScoredPool, now: float) -> dict[str, Any]:
+    return {
+        "score": round(s.score, 2),
+        "components": {k: round(v, 4) for k, v in s.components.items()},
+        "flags": s.flags,
+        "url": pool_url(s.pool.address),
+        "market_cap": s.market_cap,
+        "age_hours": s.age_hours(now),
+        "pool": asdict(s.pool),
+        "market": asdict(s.market) if s.market else None,
+    }
 
 
 def cmd_scan(cfg: Config, args: argparse.Namespace) -> int:
     _apply_scan_overrides(cfg, args)
-    pools = find_pools(cfg.scan)
-    pools.sort(key=SORT_KEYS[args.sort], reverse=True)
-    pools = pools[: cfg.scan.top]
+    now = time.time()
+    scored = scan(cfg, now=now)
+    scored.sort(key=SORT_KEYS[args.sort], reverse=True)
+    scored = scored[: cfg.scan.top]
 
     if args.json:
-        print(json.dumps([asdict(p) for p in pools], indent=2))
-    elif not pools:
+        print(json.dumps([scored_to_dict(s, now) for s in scored], indent=2))
+    elif not scored:
         print("No pools matched the filters.", file=sys.stderr)
     else:
-        print(render_pools(pools))
+        print(render_pools(scored, now))
     return 0
 
 
@@ -86,16 +116,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="TOML config file (default: ./pool-scout.toml if present)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    scan = sub.add_parser("scan", help="list pools with the best fee yield")
-    _add_scan_args(scan)
-    scan.add_argument(
+    scan_parser = sub.add_parser("scan", help="rank pools by fee yield, momentum and turnover")
+    _add_scan_args(scan_parser)
+    scan_parser.add_argument(
         "--sort",
         choices=sorted(SORT_KEYS),
-        default="fee24",
-        help="fee24 = fees/TVL over 24h, pace = last hour's fees/TVL x 24",
+        default="score",
+        help="score = combined score (default), fee24 = fees/TVL over 24h, pace = last hour's fees/TVL x 24",
     )
-    scan.add_argument("--json", action="store_true", help="print JSON instead of a table")
-    scan.set_defaults(func=cmd_scan)
+    scan_parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    scan_parser.set_defaults(func=cmd_scan)
     return parser
 
 

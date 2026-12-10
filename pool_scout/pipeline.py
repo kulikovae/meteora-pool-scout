@@ -1,10 +1,15 @@
 """The scan pipeline shared by the CLI commands."""
 from __future__ import annotations
 
-from . import meteora
-from .config import ScanConfig
+import time
+
+from . import dexscreener, meteora
+from .config import Config, ScanConfig
 from .http import GetJson
 from .meteora import Pool
+from .scoring import ScoredPool, rank
+
+MAX_ENRICHED_POOLS = 300  # caps Dexscreener calls at 10 per scan
 
 
 def find_pools(cfg: ScanConfig, *, get_json: GetJson | None = None) -> list[Pool]:
@@ -26,3 +31,24 @@ def find_pools(cfg: ScanConfig, *, get_json: GetJson | None = None) -> list[Pool
     )
     pools.sort(key=lambda p: p.fee_yield("24h"), reverse=True)
     return pools
+
+
+def scan(cfg: Config, *, now: float | None = None) -> list[ScoredPool]:
+    """Fetch pools, enrich them with market data and return them scored, best first."""
+    now = time.time() if now is None else now
+    quote_mint = meteora.resolve_quote(cfg.scan.quote)
+    pools = find_pools(cfg.scan)[:MAX_ENRICHED_POOLS]
+
+    markets = {}
+    if cfg.scan.market_data and pools:
+        markets = dexscreener.fetch_token_markets(p.base_token(quote_mint).address for p in pools)
+
+    return rank(
+        pools,
+        quote_mint=quote_mint,
+        markets=markets,
+        cfg=cfg.score,
+        now=now,
+        min_mcap=cfg.scan.min_mcap,
+        min_age_hours=cfg.scan.min_age_hours,
+    )
