@@ -1,0 +1,63 @@
+"""Configuration: built-in defaults < TOML file < command-line flags."""
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+DEFAULT_CONFIG_PATH = "pool-scout.toml"
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass
+class ScanConfig:
+    quote: str = "SOL"  # SOL, USDC, USDT, ANY or a mint address
+    min_tvl: float = 10_000  # USD
+    min_volume_24h: float = 50_000  # USD
+    bin_steps: list[int] = field(default_factory=list)  # empty = any bin step
+    pages: int = 2
+    page_size: int = 200
+    top: int = 20
+
+
+@dataclass
+class Config:
+    scan: ScanConfig = field(default_factory=ScanConfig)
+
+
+def _section(cls: type, data: Any, name: str) -> Any:
+    if data is None:
+        return cls()
+    if not isinstance(data, dict):
+        raise ConfigError(f"[{name}] must be a table")
+    known = {f.name for f in fields(cls)}
+    unknown = sorted(set(data) - known)
+    if unknown:
+        raise ConfigError(f"unknown key(s) in [{name}]: {', '.join(unknown)}")
+    return cls(**data)
+
+
+def load_config(path: str | os.PathLike[str] | None = None) -> Config:
+    """Load a TOML config. Without a path, ./pool-scout.toml is used if it exists."""
+    if path is None:
+        if not Path(DEFAULT_CONFIG_PATH).is_file():
+            return Config()
+        path = DEFAULT_CONFIG_PATH
+    with open(path, "rb") as fh:
+        data = tomllib.load(fh)
+
+    sections = {f.name: f for f in fields(Config)}
+    unknown = sorted(set(data) - set(sections))
+    if unknown:
+        raise ConfigError(f"unknown section(s): {', '.join(unknown)}")
+    return Config(
+        **{
+            name: _section(f.default_factory, data.get(name), name)  # type: ignore[arg-type]
+            for name, f in sections.items()
+        }
+    )

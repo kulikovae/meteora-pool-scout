@@ -1,0 +1,41 @@
+"""Plain-text formatting helpers for terminal output."""
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+
+def usd(value: float | None) -> str:
+    if value is None:
+        return "-"
+    v = float(value)
+    sign = "-" if v < 0 else ""
+    v = abs(v)
+    for limit, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if v >= limit:
+            return f"{sign}${v / limit:.1f}{suffix}"
+    return f"{sign}${v:.0f}"
+
+
+def pct(value: float | None, digits: int = 1) -> str:
+    return "-" if value is None else f"{value:.{digits}f}%"
+
+
+def short_addr(address: str, keep: int = 4) -> str:
+    return address if len(address) <= 2 * keep + 2 else f"{address[:keep]}..{address[-keep:]}"
+
+
+def table(headers: Sequence[str], rows: Sequence[Sequence[Any]], align: str = "") -> str:
+    """Render rows as an aligned text table. `align` holds 'l'/'r' per column."""
+    cells = [[str(c) for c in row] for row in rows]
+    widths = [max([len(h)] + [len(r[i]) for r in cells]) for i, h in enumerate(headers)]
+    align = align.ljust(len(headers), "l")
+
+    def line(values: Sequence[str]) -> str:
+        parts = [
+            v.rjust(w) if a == "r" else v.ljust(w) for v, w, a in zip(values, widths, align)
+        ]
+        return "  ".join(parts).rstrip()
+
+    out = [line(headers), line(["-" * w for w in widths])]
+    out.extend(line(r) for r in cells)
+    return "\n".join(out)

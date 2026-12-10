@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meteora-pool-scout"
+version = "0.1.0"
+description = "Find high-fee Meteora DLMM pools on Solana. Read-only analytics: no wallet, no keys, no trading."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+pool-scout = "pool_scout.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pool_scout*"]

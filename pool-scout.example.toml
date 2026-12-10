@@ -1,0 +1,10 @@
+# Copy to pool-scout.toml and adjust. Command-line flags override these values.
+
+[scan]
+quote = "SOL"            # SOL, USDC, USDT, ANY or a mint address
+min_tvl = 10000          # USD
+min_volume_24h = 50000   # USD
+bin_steps = []           # e.g. [80, 100, 125]; empty = any
+pages = 2                # pages of 200 pools from the Meteora API
+page_size = 200
+top = 20

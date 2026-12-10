@@ -1,0 +1,82 @@
+{
+  "total": 5,
+  "pages": 1,
+  "current_page": 1,
+  "page_size": 200,
+  "data": [
+    {
+      "address": "PoolBonkx11111111111111111111111111111111111",
+      "name": "BONKX-SOL",
+      "token_x": {"address": "MintBonkx11111111111111111111111111111111111", "name": "Bonk X", "symbol": "BONKX", "decimals": 6, "is_verified": true, "holders": 5400, "freeze_authority_disabled": true, "total_supply": 1000000000, "price": 0.0021, "market_cap": 2100000},
+      "token_y": {"address": "So11111111111111111111111111111111111111112", "name": "Wrapped SOL", "symbol": "SOL", "decimals": 9, "is_verified": true, "holders": 3000000, "freeze_authority_disabled": true, "total_supply": 0, "price": 140.0, "market_cap": 0},
+      "reserve_x": "ResX1", "reserve_y": "ResY1",
+      "token_x_amount": 28000000, "token_y_amount": 437.5,
+      "created_at": 1765000000,
+      "pool_config": {"bin_step": 100, "base_fee_pct": 1.0, "max_fee_pct": 10.0, "protocol_fee_pct": 5.0, "collect_fee_mode": 0},
+      "dynamic_fee_pct": 1.4,
+      "tvl": 120000,
+      "current_price": 0.000015,
+      "apr": 20.0, "apy": 0, "has_farm": false, "farm_apr": 0, "farm_apy": 0,
+      "volume": {"30m": 95000, "1h": 180000, "2h": 300000, "4h": 520000, "12h": 1300000, "24h": 2400000},
+      "fees": {"30m": 950, "1h": 1800, "2h": 3000, "4h": 5200, "12h": 13000, "24h": 24000},
+      "protocol_fees": {"30m": 47, "1h": 90, "2h": 150, "4h": 260, "12h": 650, "24h": 1200},
+      "fee_tvl_ratio": {"30m": 0.79, "1h": 1.5, "2h": 2.5, "4h": 4.33, "12h": 10.8, "24h": 20.0},
+      "cumulative_metrics": {"volume": 9000000, "fees": 90000},
+      "is_blacklisted": false,
+      "tags": ["meme"]
+    },
+    {
+      "address": "PoolWif111111111111111111111111111111111111",
+      "name": "WIF-SOL",
+      "token_x": {"address": "MintWif111111111111111111111111111111111111", "symbol": "WIF", "holders": 200000, "freeze_authority_disabled": true, "price": 1.9, "market_cap": 1900000000},
+      "token_y": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL", "price": 140.0},
+      "created_at": 1730000000,
+      "pool_config": {"bin_step": 80, "base_fee_pct": 0.3},
+      "tvl": 900000,
+      "current_price": 0.01357,
+      "volume": {"1h": 100000, "24h": 3000000},
+      "fees": {"1h": 300, "24h": 9000},
+      "fee_tvl_ratio": {"1h": 0.033, "24h": 1.0},
+      "is_blacklisted": false,
+      "tags": []
+    },
+    {
+      "address": "PoolSolUsdc1111111111111111111111111111111",
+      "name": "SOL-USDC",
+      "token_x": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL", "price": 140.0},
+      "token_y": {"address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "symbol": "USDC", "price": 1.0},
+      "created_at": 1700000000,
+      "pool_config": {"bin_step": 4, "base_fee_pct": 0.04},
+      "tvl": 5000000,
+      "current_price": 140.0,
+      "volume": {"1h": 900000, "24h": 20000000},
+      "fees": {"1h": 400, "24h": 10000},
+      "fee_tvl_ratio": {"1h": 0.008, "24h": 0.2},
+      "is_blacklisted": false
+    },
+    {
+      "address": "PoolScam11111111111111111111111111111111111",
+      "name": "SCAM-SOL",
+      "token_x": {"address": "MintScam11111111111111111111111111111111111", "symbol": "SCAM"},
+      "token_y": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL"},
+      "pool_config": {"bin_step": 100, "base_fee_pct": 2.0},
+      "tvl": 50000,
+      "volume": {"1h": 50000, "24h": 900000},
+      "fees": {"1h": 1000, "24h": 18000},
+      "fee_tvl_ratio": {"1h": 2.0, "24h": 36.0},
+      "is_blacklisted": true
+    },
+    {
+      "address": "PoolNewcoin111111111111111111111111111111111",
+      "token_x": {"address": "MintNewcoin111111111111111111111111111111111", "symbol": "NEWCOIN", "holders": 120, "freeze_authority_disabled": false, "price": 0.0004, "market_cap": 400000},
+      "token_y": {"address": "So11111111111111111111111111111111111111112", "symbol": "SOL", "price": 140.0},
+      "created_at": 1765400000000,
+      "pool_config": {"bin_step": 125, "base_fee_pct": 2.0},
+      "tvl": "15000",
+      "current_price": 0.00000286,
+      "volume": {"1h": 60000, "24h": 400000},
+      "fees": {"1h": 900, "24h": 6000},
+      "is_blacklisted": false
+    }
+  ]
+}
