@@ -1,0 +1,24 @@
+{
+  "MintBonkx11111111111111111111111111111111111": {
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "tokenType": "",
+    "risks": [
+      {"name": "Low amount of LP Providers", "value": "", "description": "Only a few users are providing liquidity", "score": 400, "level": "warn"},
+      {"name": "Top 10 holders high ownership", "value": "", "description": "The top 10 users hold more than 70% token supply", "score": 300, "level": "warn"}
+    ],
+    "score": 701,
+    "score_normalised": 9,
+    "lpLockedPct": 0
+  },
+  "MintNewcoin111111111111111111111111111111111": {
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "tokenType": "",
+    "risks": [
+      {"name": "Freeze Authority still enabled", "value": "", "description": "Tokens can be frozen and prevented from trading in the future", "score": 7500, "level": "danger"},
+      {"name": "Top 10 holders high ownership", "value": "", "description": "The top 10 users hold more than 70% token supply", "score": 1500, "level": "WARN"}
+    ],
+    "score": 9001,
+    "score_normalised": 78,
+    "lpLockedPct": 0
+  }
+}

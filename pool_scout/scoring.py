@@ -18,6 +18,7 @@ from typing import Iterable
 from .config import ScoreConfig
 from .dexscreener import TokenMarket
 from .meteora import Pool, Token
+from .rugcheck import RiskReport
 
 FEE_PACE_CAP = 100.0
 FEE_24H_CAP = 50.0
@@ -49,6 +50,7 @@ class ScoredPool:
     score: float
     components: dict[str, float]
     flags: list[str] = field(default_factory=list)
+    risk: RiskReport | None = None
 
     @property
     def market_cap(self) -> float:

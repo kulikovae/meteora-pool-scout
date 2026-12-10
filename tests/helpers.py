@@ -22,6 +22,17 @@ def dexscreener_handler(url: str, params: dict) -> list:
     ]
 
 
+def rugcheck_handler(url: str, params: dict) -> dict:
+    """Serve /v1/tokens/<mint>/report/summary from fixtures; unknown mints get a 404."""
+    from pool_scout.http import HttpError
+
+    mint = url.split("/v1/tokens/", 1)[1].split("/", 1)[0]
+    summaries = load_fixture("rugcheck_summaries.json")
+    if mint not in summaries:
+        raise HttpError(url, 404, "Not Found")
+    return summaries[mint]
+
+
 class FakeHttp:
     """Callable stand-in for http.get_json that records calls and routes by URL."""
 

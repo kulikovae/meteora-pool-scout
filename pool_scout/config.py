@@ -40,9 +40,22 @@ class ScoreConfig:
 
 
 @dataclass
+class RiskConfig:
+    enabled: bool = True
+    check_top: int = 40  # RugCheck is rate-limited: only the best N pools are checked
+    exclude_danger: bool = True  # any "danger"-level RugCheck risk drops the pool
+    max_score: int = 50  # RugCheck score_normalised above this drops the pool (higher = riskier); 0 = off
+    warn_penalty: float = 0.1  # each "warn"-level risk cuts the score by 10 %...
+    min_warn_multiplier: float = 0.5  # ...but never by more than half
+    require_no_freeze: bool = True  # drop tokens whose freeze authority is still enabled
+    min_holders: int = 0  # drop tokens with fewer holders (Meteora data); 0 = off
+
+
+@dataclass
 class Config:
     scan: ScanConfig = field(default_factory=ScanConfig)
     score: ScoreConfig = field(default_factory=ScoreConfig)
+    risk: RiskConfig = field(default_factory=RiskConfig)
 
 
 def _section(cls: type, data: Any, name: str) -> Any:

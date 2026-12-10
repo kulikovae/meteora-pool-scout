@@ -20,3 +20,13 @@ w_momentum = 0.20        # last hour's volume vs the 24h average
 w_turnover = 0.15        # 24h volume / TVL
 dump_h1_pct = -25        # 1h price change at or below this is flagged as a dump
 dump_penalty = 0.8       # score multiplier for dumping tokens
+
+[risk]
+enabled = true
+check_top = 40           # RugCheck is rate-limited: only the best N pools are checked
+exclude_danger = true    # any "danger"-level RugCheck risk drops the pool
+max_score = 50           # RugCheck risk score (higher = riskier) above this drops the pool; 0 = off
+warn_penalty = 0.1       # each "warn"-level risk cuts the score by 10 %...
+min_warn_multiplier = 0.5  # ...but never by more than half
+require_no_freeze = true # drop tokens whose freeze authority is still enabled
+min_holders = 0          # drop tokens with fewer holders; 0 = off

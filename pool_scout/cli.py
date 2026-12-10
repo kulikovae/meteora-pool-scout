@@ -14,14 +14,8 @@ from .config import Config, ConfigError, load_config
 from .fmt import hours, pct, signed_pct, table, usd
 from .http import HttpError
 from .meteora import pool_url
-from .pipeline import scan
+from .pipeline import SORT_KEYS, scan
 from .scoring import ScoredPool, momentum
-
-SORT_KEYS = {
-    "score": lambda s: s.score,
-    "fee24": lambda s: s.pool.fee_yield("24h"),
-    "pace": lambda s: s.pool.fee_pace(),
-}
 
 
 def _add_scan_args(parser: argparse.ArgumentParser) -> None:
@@ -40,6 +34,13 @@ def _add_scan_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="skip Dexscreener enrichment (faster, fewer flags)",
     )
+    parser.add_argument(
+        "--no-risk",
+        dest="risk_enabled",
+        action="store_false",
+        default=None,
+        help="skip the RugCheck / freeze-authority filter",
+    )
     parser.add_argument("--pages", type=int, help="API pages to fetch")
     parser.add_argument("--top", type=int, help="how many pools to show")
 
@@ -51,10 +52,12 @@ def _apply_scan_overrides(cfg: Config, args: argparse.Namespace) -> None:
             setattr(cfg.scan, name, value)
     if getattr(args, "bin_step", None):
         cfg.scan.bin_steps = args.bin_step
+    if getattr(args, "risk_enabled", None) is not None:
+        cfg.risk.enabled = args.risk_enabled
 
 
 def render_pools(scored: Sequence[ScoredPool], now: float) -> str:
-    headers = ["#", "Pair", "Score", "Step", "Fee", "TVL", "Vol 24h", "Fee/TVL 24h", "Pace/day", "Mom", "MCap", "1h", "Age", "Flags"]
+    headers = ["#", "Pair", "Score", "Step", "Fee", "TVL", "Vol 24h", "Fee/TVL 24h", "Pace/day", "Mom", "MCap", "1h", "Age", "Rug", "Flags"]
     rows = [
         [
             i,
@@ -70,12 +73,13 @@ def render_pools(scored: Sequence[ScoredPool], now: float) -> str:
             usd(s.market_cap) if s.market_cap else "-",
             signed_pct(s.price_change_h1),
             hours(s.age_hours(now)),
+            s.risk.score_normalised if s.risk else "-",
             ", ".join(s.flags),
         ]
         for i, s in enumerate(scored, 1)
     ]
     links = "\n".join(f"#{i} {pool_url(s.pool.address)}" for i, s in enumerate(scored, 1))
-    return f"{table(headers, rows, align='rlrrrrrrrrrrrl')}\n\n{links}"
+    return f"{table(headers, rows, align='rlrrrrrrrrrrrrl')}\n\n{links}"
 
 
 def scored_to_dict(s: ScoredPool, now: float) -> dict[str, Any]:
@@ -88,15 +92,21 @@ def scored_to_dict(s: ScoredPool, now: float) -> dict[str, Any]:
         "age_hours": s.age_hours(now),
         "pool": asdict(s.pool),
         "market": asdict(s.market) if s.market else None,
+        "risk": asdict(s.risk) if s.risk else None,
     }
+
+
+def render_excluded(excluded: Sequence[tuple[ScoredPool, list[str]]]) -> str:
+    lines = [f"Excluded {len(excluded)} pool(s) as rug risks:"]
+    lines += [f"  {s.pool.name:<16} {'; '.join(reasons)}" for s, reasons in excluded]
+    return "\n".join(lines)
 
 
 def cmd_scan(cfg: Config, args: argparse.Namespace) -> int:
     _apply_scan_overrides(cfg, args)
     now = time.time()
-    scored = scan(cfg, now=now)
-    scored.sort(key=SORT_KEYS[args.sort], reverse=True)
-    scored = scored[: cfg.scan.top]
+    result = scan(cfg, sort=args.sort, now=now)
+    scored = result.pools[: cfg.scan.top]
 
     if args.json:
         print(json.dumps([scored_to_dict(s, now) for s in scored], indent=2))
@@ -104,6 +114,8 @@ def cmd_scan(cfg: Config, args: argparse.Namespace) -> int:
         print("No pools matched the filters.", file=sys.stderr)
     else:
         print(render_pools(scored, now))
+    if args.show_excluded and result.excluded:
+        print(render_excluded(result.excluded), file=sys.stderr)
     return 0
 
 
@@ -125,6 +137,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="score = combined score (default), fee24 = fees/TVL over 24h, pace = last hour's fees/TVL x 24",
     )
     scan_parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    scan_parser.add_argument(
+        "--show-excluded", action="store_true", help="list pools dropped as rug risks (to stderr)"
+    )
     scan_parser.set_defaults(func=cmd_scan)
     return parser
 

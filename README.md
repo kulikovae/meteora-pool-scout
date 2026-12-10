@@ -1,8 +1,9 @@
 # meteora-pool-scout
 
 A small command-line scout for **Meteora DLMM** pools on Solana: it finds pools where
-liquidity providers are earning the most fees relative to TVL right now, and ranks them
-with a single score that also looks at volume momentum and token market data.
+liquidity providers are earning the most fees relative to TVL right now, ranks them
+with a single score that also looks at volume momentum and token market data, and
+filters out tokens that look like rugs.
 
 It is **read-only analytics**. No wallet, no private keys, no transactions: it only
 reads public APIs and prints what it finds. Entering and exiting positions stays manual.
@@ -31,18 +32,23 @@ pool-scout scan --min-mcap 1000000 --min-age 24
 
 # Only some bin steps, as JSON
 pool-scout scan --bin-step 80 --bin-step 100 --json
+
+# See which pools were dropped as rug risks, and why
+pool-scout scan --show-excluded
 ```
 
 Example output (numbers from the test fixtures, not live data):
 
 ```
-#  Pair         Score  Step    Fee      TVL  Vol 24h  Fee/TVL 24h  Pace/day   Mom     MCap    1h    Age  Flags
--  -----------  -----  ----  -----  -------  -------  -----------  --------  ----  -------  ----  -----  ---------
-1  NEWCOIN-SOL     76   125  2.00%   $15.0K  $400.0K        40.0%    144.0%  3.6x  $410.0K  -35%     2h  dump -35%, new
-2  BONKX-SOL       57   100  1.00%  $120.0K    $2.4M        20.0%     36.0%  1.8x    $2.1M   +4%     5d
+#  Pair       Score  Step    Fee      TVL  Vol 24h  Fee/TVL 24h  Pace/day   Mom   MCap   1h   Age  Rug  Flags
+-  ---------  -----  ----  -----  -------  -------  -----------  --------  ----  -----  ---  ----  ---  --------------
+1  BONKX-SOL     45   100  1.00%  $120.0K    $2.4M        20.0%     36.0%  1.8x  $2.1M  +4%    5d    9  rug: 2 warn
+2  WIF-SOL        7    80  0.30%  $900.0K    $3.0M         1.0%      0.8%  0.8x  $1.9B  +0%  400d    -  rug: unchecked
 
-#1 https://app.meteora.ag/dlmm/PoolNewcoin111111111111111111111111111111111
-#2 https://app.meteora.ag/dlmm/PoolBonkx11111111111111111111111111111111111
+#1 https://app.meteora.ag/dlmm/PoolBonkx11111111111111111111111111111111111
+#2 https://app.meteora.ag/dlmm/PoolWif111111111111111111111111111111111111
+Excluded 1 pool(s) as rug risks:
+  NEWCOIN-SOL      freeze authority enabled; danger: Freeze Authority still enabled; rugcheck score 78 > 50
 ```
 
 ### Metrics
@@ -53,6 +59,7 @@ Example output (numbers from the test fixtures, not live data):
 | Pace/day | the last hour's fees/TVL multiplied by 24: shows pools that are heating up |
 | Mom | volume momentum: last hour's volume x 24 divided by 24h volume (above 1 = accelerating) |
 | MCap, 1h, Age | token market cap, 1h price change and age of its oldest pair (Dexscreener) |
+| Rug | RugCheck risk score of the token (higher = riskier) |
 | Score | 0-100, see below |
 
 ### Score
@@ -71,6 +78,21 @@ A token whose price fell 25 % or more in the last hour gets a `dump` flag and it
 score is multiplied by 0.8. Flags `pump` (+50 % in 1h) and `new` (younger than 24h)
 are informational.
 
+### Rug filter
+
+Fee yield is worthless if the token goes to zero, so after scoring the best pools
+(`check_top`, 40 by default) are checked against [RugCheck](https://rugcheck.xyz) and
+Meteora's token metadata. A pool is **dropped** when:
+
+- the token's freeze authority is still enabled (it can freeze your tokens),
+- RugCheck reports any `danger`-level risk (mint authority, freeze authority, etc.),
+- the RugCheck risk score is above `max_score` (50).
+
+Each `warn`-level risk (top holders own most of the supply, few LP providers, ...)
+cuts the score by 10 %, down to half at most. Tokens RugCheck has no report for are
+kept with a `rug: unchecked` flag. Every rule is configurable in `[risk]`; `--no-risk`
+turns the filter off.
+
 ## Configuration
 
 Copy `pool-scout.example.toml` to `pool-scout.toml` (git-ignored) and adjust the
@@ -82,6 +104,8 @@ defaults. Command-line flags override the file.
   `GET https://dlmm.datapi.meteora.ag/pools`
 - [Dexscreener API](https://docs.dexscreener.com/api/reference):
   `GET https://api.dexscreener.com/tokens/v1/solana/{addresses}` (up to 30 tokens per call)
+- [RugCheck API](https://api.rugcheck.xyz/swagger/index.html):
+  `GET https://api.rugcheck.xyz/v1/tokens/{mint}/report/summary`
 
 ## Development
 
