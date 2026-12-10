@@ -186,6 +186,17 @@ def fetch_pools(
     return list(pools.values())
 
 
+def fetch_pool(address: str, *, get_json: GetJson | None = None) -> Pool:
+    """A single pool from GET /pools/{address}."""
+    get = get_json or _default_get_json
+    data = get(f"{API_URL}/pools/{address}")
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        data = data["data"]
+    if not isinstance(data, dict) or "address" not in data:
+        raise ValueError(f"pool {address} not found")
+    return Pool.from_api(data)
+
+
 def filter_pools(
     pools: Iterable[Pool],
     *,

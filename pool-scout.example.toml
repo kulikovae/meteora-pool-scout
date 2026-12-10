@@ -30,3 +30,18 @@ warn_penalty = 0.1       # each "warn"-level risk cuts the score by 10 %...
 min_warn_multiplier = 0.5  # ...but never by more than half
 require_no_freeze = true # drop tokens whose freeze authority is still enabled
 min_holders = 0          # drop tokens with fewer holders; 0 = off
+
+[watch]
+interval_minutes = 10
+# a pool triggers an alert when it passes all three thresholds
+min_score = 40
+min_fee_pace = 20        # last hour's fees/TVL x 24, % per day
+min_momentum = 1.5       # last hour's volume vs the 24h average; 0 = off
+cooldown_hours = 6       # don't alert about the same pool again sooner than this
+max_alerts = 5           # per round
+drops = [50, 60, 70]     # % drops for the Bid-Ask bins hint in alerts
+state_file = ".pool-scout-state.json"
+
+# Telegram credentials are read from the environment, never from this file:
+#   export TELEGRAM_BOT_TOKEN=123456:ABC...   (from @BotFather)
+#   export TELEGRAM_CHAT_ID=123456789         (your user or group chat id)

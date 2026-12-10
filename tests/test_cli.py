@@ -126,3 +126,73 @@ class ScanCommandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BinsCommandTest(unittest.TestCase):
+    def run_cli(self, *argv: str) -> tuple[int, str]:
+        buf = io.StringIO()
+        with ExitStack() as stack:
+            fake_apis(stack)
+            stack.enter_context(redirect_stdout(buf))
+            stack.enter_context(redirect_stderr(io.StringIO()))
+            code = cli.main(["--config", str(ROOT / "pool-scout.example.toml"), *argv])
+        return code, buf.getvalue()
+
+    def test_bin_step(self):
+        code, out = self.run_cli("bins", "--bin-step", "100", "--drop", "-60")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"-60%\s+93\s+-60\.4%")
+
+    def test_pool_lookup(self):
+        pool = load_fixture("meteora_pools.json")["data"][0]
+        fake = FakeHttp({f"{meteora.API_URL}/pools/{pool['address']}": pool})
+        with mock.patch.object(meteora, "_default_get_json", fake):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = cli.main(["--config", str(ROOT / "pool-scout.example.toml"), "bins", "--pool", pool["address"], "--amount", "5"])
+        self.assertEqual(code, 0)
+        out = buf.getvalue()
+        self.assertIn("BONKX-SOL: bin step 100", out)
+        self.assertIn("Current price: 0.00001500", out)
+        self.assertIn("Deepest bin", out)
+
+    def test_requires_a_target(self):
+        code, _ = self.run_cli("bins")
+        self.assertEqual(code, 2)
+
+
+class WatchCommandTest(unittest.TestCase):
+    def run_cli(self, *argv: str, env: dict | None = None) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with ExitStack() as stack:
+            fake_apis(stack)
+            stack.enter_context(mock.patch.dict("os.environ", env or {}, clear=True))
+            stack.enter_context(redirect_stdout(out))
+            stack.enter_context(redirect_stderr(err))
+            code = cli.main(["--config", str(ROOT / "pool-scout.example.toml"), *argv])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_prints_alerts(self):
+        code, out, err = self.run_cli("watch", "--once", "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("BONKX-SOL · score 45", out)  # NEWCOIN is filtered as a rug, BONKX passes
+        self.assertNotIn("<b>", out)
+        self.assertIn("1 alert(s)", err)
+
+    def test_missing_telegram_credentials(self):
+        code, _, err = self.run_cli("watch", "--once")
+        self.assertEqual(code, 2)
+        self.assertIn("TELEGRAM_BOT_TOKEN", err)
+
+    def test_sends_to_telegram_and_saves_state(self):
+        sent = mock.Mock(return_value={"ok": True})
+        with tempfile.TemporaryDirectory() as tmp:
+            state_file = Path(tmp) / "state.json"
+            with mock.patch("pool_scout.telegram._default_post_json", sent):
+                code, _, _ = self.run_cli(
+                    "watch", "--once", "--state-file", str(state_file),
+                    env={"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"},
+                )
+            self.assertEqual(code, 0)
+            self.assertEqual(sent.call_count, 1)
+            self.assertIn("PoolBonkx", state_file.read_text())

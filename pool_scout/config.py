@@ -52,10 +52,24 @@ class RiskConfig:
 
 
 @dataclass
+class WatchConfig:
+    interval_minutes: float = 10
+    # a pool triggers an alert when it passes all three thresholds
+    min_score: float = 40
+    min_fee_pace: float = 20  # last hour's fees/TVL x 24, % per day
+    min_momentum: float = 1.5  # last hour's volume vs the 24h average; 0 = off
+    cooldown_hours: float = 6  # don't alert about the same pool again sooner than this
+    max_alerts: int = 5  # per round
+    drops: list[float] = field(default_factory=lambda: [50.0, 60.0, 70.0])  # % for the Bid-Ask bins hint
+    state_file: str = ".pool-scout-state.json"
+
+
+@dataclass
 class Config:
     scan: ScanConfig = field(default_factory=ScanConfig)
     score: ScoreConfig = field(default_factory=ScoreConfig)
     risk: RiskConfig = field(default_factory=RiskConfig)
+    watch: WatchConfig = field(default_factory=WatchConfig)
 
 
 def _section(cls: type, data: Any, name: str) -> Any:

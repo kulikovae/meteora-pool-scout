@@ -1,6 +1,7 @@
 """Plain-text formatting helpers for terminal output."""
 from __future__ import annotations
 
+import math
 from typing import Any, Sequence
 
 
@@ -32,6 +33,20 @@ def hours(value: float | None) -> str:
     if value < 48:
         return f"{value:.0f}h"
     return f"{value / 24:.0f}d"
+
+
+def price(value: float | None) -> str:
+    """Prices from $60k down to memecoin dust, with ~4 significant digits."""
+    if not value:
+        return "-"
+    if value >= 1:
+        return f"{value:,.4f}".rstrip("0").rstrip(".")
+    decimals = 3 - math.floor(math.log10(value))
+    return f"{value:.{decimals}f}"
+
+
+def amount(value: float) -> str:
+    return f"{value:.4g}"
 
 
 def short_addr(address: str, keep: int = 4) -> str:

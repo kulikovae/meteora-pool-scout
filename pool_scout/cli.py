@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import tomllib
@@ -10,12 +11,15 @@ from dataclasses import asdict
 from typing import Any, Sequence
 
 from . import __version__
+from .bins import bid_ask_plan, bin_price, parse_drop
 from .config import Config, ConfigError, load_config
-from .fmt import hours, pct, signed_pct, table, usd
+from .fmt import amount, hours, pct, price, signed_pct, table, usd
 from .http import HttpError
-from .meteora import pool_url
+from .meteora import fetch_pool, pool_url
 from .pipeline import SORT_KEYS, scan
 from .scoring import ScoredPool, momentum
+from .telegram import TelegramError, credentials_from_env, send_message
+from .watch import State, run_forever, run_once
 
 
 def _add_scan_args(parser: argparse.ArgumentParser) -> None:
@@ -119,6 +123,77 @@ def cmd_scan(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bins(cfg: Config, args: argparse.Namespace) -> int:
+    if args.pool:
+        pool = fetch_pool(args.pool)
+        bin_step, current, title = pool.bin_step, pool.current_price, pool.name
+    elif args.bin_step:
+        bin_step, current, title = args.bin_step, args.price, "Bid-Ask"
+    else:
+        raise ValueError("pass --bin-step N or --pool ADDRESS")
+
+    plans = [bid_ask_plan(bin_step, parse_drop(d)) for d in (args.drop or cfg.watch.drops)]
+    headers = ["Drop", "Bins", "Lowest bin", "Avg fill", "Deeper half"]
+    rows = [
+        [
+            f"-{p.drop * 100:g}%",
+            p.bins,
+            f"-{p.covered_drop * 100:.1f}%",
+            f"-{(1 - p.avg_fill) * 100:.1f}%",
+            pct(p.deeper_half_share * 100, 0),
+        ]
+        for p in plans
+    ]
+    if current:
+        headers += ["Lowest price", "Avg fill price"]
+        for row, p in zip(rows, plans):
+            row += [price(bin_price(current, bin_step, -p.bins)), price(current * p.avg_fill)]
+    if args.amount:
+        headers += ["Nearest bin", "Deepest bin"]
+        for row, p in zip(rows, plans):
+            alloc = p.allocation(args.amount)
+            row += [amount(alloc[0]), amount(alloc[-1])]
+
+    print(f"{title}: bin step {bin_step} ({bin_step / 100:.2f}% per bin), single-sided below the price")
+    if current:
+        print(f"Current price: {price(current)}")
+    print()
+    print(table(headers, rows, align="r" * len(headers)))
+    print(
+        "\nAvg fill: average buy price vs now if the whole range fills."
+        "\nDeeper half: share of the deposit in the lower half of the range (Bid-Ask, linear)."
+    )
+    return 0
+
+
+def _strip_html(text: str) -> str:
+    return re.sub(r"</?b>", "", text)
+
+
+def cmd_watch(cfg: Config, args: argparse.Namespace) -> int:
+    _apply_scan_overrides(cfg, args)
+    if args.interval is not None:
+        cfg.watch.interval_minutes = args.interval
+    if args.state_file:
+        cfg.watch.state_file = args.state_file
+
+    if args.dry_run:
+        notify = lambda text: print(_strip_html(text) + "\n", flush=True)  # noqa: E731
+        state = State()  # in memory: a dry run doesn't touch the state file
+    else:
+        token, chat_id = credentials_from_env()
+        notify = lambda text: send_message(token, chat_id, text)  # noqa: E731
+        state = State.load(cfg.watch.state_file)
+
+    if args.once:
+        alerts = run_once(cfg, notify=notify, state=state)
+        print(f"{len(alerts)} alert(s)", file=sys.stderr)
+    else:
+        print(f"Watching every {cfg.watch.interval_minutes:g} min. Ctrl+C to stop.", file=sys.stderr)
+        run_forever(cfg, notify=notify, state=state, log=lambda m: print(m, file=sys.stderr, flush=True))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pool-scout",
@@ -141,6 +216,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--show-excluded", action="store_true", help="list pools dropped as rug risks (to stderr)"
     )
     scan_parser.set_defaults(func=cmd_scan)
+
+    bins_parser = sub.add_parser("bins", help="Bid-Ask calculator: bins needed to cover a price drop")
+    target = bins_parser.add_mutually_exclusive_group()
+    target.add_argument("--bin-step", type=int, help="pool bin step, e.g. 100")
+    target.add_argument("--pool", help="pool address: take bin step and price from Meteora")
+    bins_parser.add_argument(
+        "--drop", type=float, nargs="+", help="drops in percent (default: 50 60 70 from [watch].drops)"
+    )
+    bins_parser.add_argument("--price", type=float, help="current price, to show price levels")
+    bins_parser.add_argument("--amount", type=float, help="deposit size, e.g. 5 (SOL), to show per-bin amounts")
+    bins_parser.set_defaults(func=cmd_bins)
+
+    watch_parser = sub.add_parser("watch", help="re-scan on an interval and send Telegram alerts")
+    _add_scan_args(watch_parser)
+    watch_parser.add_argument("--interval", type=float, help="minutes between scans (default: 10)")
+    watch_parser.add_argument("--once", action="store_true", help="run a single round and exit (for cron)")
+    watch_parser.add_argument("--state-file", help="where to remember sent alerts (default: .pool-scout-state.json)")
+    watch_parser.add_argument(
+        "--dry-run", action="store_true", help="print alerts instead of sending them to Telegram"
+    )
+    watch_parser.set_defaults(func=cmd_watch)
     return parser
 
 
@@ -156,6 +252,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except HttpError as exc:
         print(f"network error: {exc}", file=sys.stderr)
         return 1
+    except TelegramError as exc:
+        print(f"telegram: {exc}", file=sys.stderr)
+        return 2
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

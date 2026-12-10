@@ -2,8 +2,9 @@
 
 A small command-line scout for **Meteora DLMM** pools on Solana: it finds pools where
 liquidity providers are earning the most fees relative to TVL right now, ranks them
-with a single score that also looks at volume momentum and token market data, and
-filters out tokens that look like rugs.
+with a single score that also looks at volume momentum and token market data,
+filters out tokens that look like rugs, and can ping you on Telegram when a pool
+heats up. A Bid-Ask calculator tells you how many bins a range needs.
 
 It is **read-only analytics**. No wallet, no private keys, no transactions: it only
 reads public APIs and prints what it finds. Entering and exiting positions stays manual.
@@ -93,6 +94,59 @@ cuts the score by 10 %, down to half at most. Tokens RugCheck has no report for 
 kept with a `rug: unchecked` flag. Every rule is configurable in `[risk]`; `--no-risk`
 turns the filter off.
 
+## Bid-Ask calculator
+
+How many bins does a single-sided SOL Bid-Ask position need to cover a -50 / -60 / -70 %
+drop, and what is the average buy price if the whole range fills?
+
+```bash
+pool-scout bins --bin-step 100
+pool-scout bins --pool <POOL_ADDRESS> --drop 60 --amount 5   # bin step and price from Meteora
+```
+
+```
+Bid-Ask: bin step 100 (1.00% per bin), single-sided below the price
+
+Drop  Bins  Lowest bin  Avg fill  Deeper half
+----  ----  ----------  --------  -----------
+-50%    70      -50.2%    -38.2%          75%
+-60%    93      -60.4%    -47.4%          75%
+-70%   121      -70.0%    -57.0%          75%
+```
+
+Each DLMM bin is `1 + bin_step / 10000` times the previous one, so covering a drop `d`
+takes `ceil(ln(1 / (1 - d)) / ln(1 + bin_step / 10000))` bins. The Bid-Ask shape is
+approximated as linear (the k-th bin below the price gets weight k).
+
+## Telegram alerts
+
+`watch` re-runs the scan every few minutes and sends an alert when a pool passes all
+three thresholds in `[watch]`: score >= 40, fee pace >= 20 %/day and volume momentum
+>= 1.5x. The same pool is not alerted again within the cooldown (6h).
+
+```bash
+export TELEGRAM_BOT_TOKEN=123456:ABC...   # create a bot with @BotFather
+export TELEGRAM_CHAT_ID=123456789         # your chat id (e.g. from @userinfobot)
+
+pool-scout watch                  # every 10 minutes until Ctrl+C
+pool-scout watch --once           # a single round, handy for cron
+pool-scout watch --once --dry-run # print alerts instead of sending them
+```
+
+An alert looks like this:
+
+```
+🔥 BONKX-SOL · score 45
+Fee pace 36.0%/day · 24h 20.0% · volume 1.8x
+TVL $120.0K · MCap $2.1M · 1h +4% · age 5d
+Bin step 100 · Bid-Ask bins: -50% → 70 · -60% → 93 · -70% → 121
+Flags: rug: 2 warn
+https://app.meteora.ag/dlmm/PoolBonkx11111111111111111111111111111111111
+```
+
+The bot token only ever lives in the environment; it is never written to the config,
+the state file or error messages.
+
 ## Configuration
 
 Copy `pool-scout.example.toml` to `pool-scout.toml` (git-ignored) and adjust the
@@ -106,6 +160,7 @@ defaults. Command-line flags override the file.
   `GET https://api.dexscreener.com/tokens/v1/solana/{addresses}` (up to 30 tokens per call)
 - [RugCheck API](https://api.rugcheck.xyz/swagger/index.html):
   `GET https://api.rugcheck.xyz/v1/tokens/{mint}/report/summary`
+- [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage): `sendMessage`
 
 ## Development
 
